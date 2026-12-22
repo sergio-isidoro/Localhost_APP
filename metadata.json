@@ -1,0 +1,6 @@
+{
+  "name": "LocalHost",
+  "description": "Servidor HTTP/HTTPS local multi-instância para pastas do dispositivo, com suporte a múltiplos endereços .local, SSL personalizado e dashboard de tráfego em tempo real.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

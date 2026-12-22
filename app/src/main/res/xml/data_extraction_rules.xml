@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="certs" />
+        <exclude domain="file" path="acme" />
+        <exclude domain="file" path="push" />
+        <exclude domain="database" path="localhost_servers.db" />
+        <exclude domain="database" path="localhost_servers.db-wal" />
+        <exclude domain="database" path="localhost_servers.db-shm" />
+        <exclude domain="sharedpref" path="localhost_secure_secrets.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="certs" />
+        <exclude domain="file" path="acme" />
+        <exclude domain="file" path="push" />
+        <exclude domain="database" path="localhost_servers.db" />
+        <exclude domain="database" path="localhost_servers.db-wal" />
+        <exclude domain="database" path="localhost_servers.db-shm" />
+        <exclude domain="sharedpref" path="localhost_secure_secrets.xml" />
+    </device-transfer>
+</data-extraction-rules>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <exclude domain="file" path="certs" />
+    <exclude domain="file" path="acme" />
+    <exclude domain="file" path="push" />
+    <exclude domain="database" path="localhost_servers.db" />
+    <exclude domain="database" path="localhost_servers.db-wal" />
+    <exclude domain="database" path="localhost_servers.db-shm" />
+    <exclude domain="sharedpref" path="localhost_secure_secrets.xml" />
+</full-backup-content>

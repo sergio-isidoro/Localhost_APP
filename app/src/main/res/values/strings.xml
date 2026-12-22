@@ -1,0 +1,95 @@
+<resources>
+    <string name="app_name">LocalHost</string>
+
+    <!-- Navigation -->
+    <string name="nav_dashboard">Tráfego</string>
+    <string name="nav_servers">Servidores</string>
+    <string name="nav_storage">Dados</string>
+    <string name="nav_certificates">SSL / TLS</string>
+    <string name="nav_settings">Definições</string>
+
+    <!-- Common -->
+    <string name="action_save">Guardar</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_delete">Eliminar</string>
+    <string name="action_edit">Editar</string>
+    <string name="action_copy">Copiar</string>
+    <string name="action_test">Testar</string>
+    <string name="action_close">Fechar</string>
+    <string name="action_new_server">Novo Servidor</string>
+    <string name="action_start_all">Iniciar Todos</string>
+    <string name="action_stop_all">Parar Todos</string>
+    <string name="action_copy_link">Copiar Link</string>
+    <string name="action_refresh_short">Atualizar</string>
+    <string name="action_stop_all_short">Parar</string>
+    <string name="copied_to_clipboard">Endereço copiado</string>
+
+    <!-- Dashboard -->
+    <string name="dashboard_title">Monitor de Tráfego</string>
+    <string name="dashboard_subtitle">Telemetria HTTP/HTTPS em tempo real</string>
+    <string name="status_online">Ativo</string>
+    <string name="status_offline">Inativo</string>
+    <string name="kpi_bandwidth">Largura de Banda</string>
+    <string name="kpi_requests_sec">Req / seg</string>
+    <string name="kpi_total_data">Dados Enviados</string>
+    <string name="kpi_total_requests">Requisições</string>
+    <string name="chart_title">Throughput em Tempo Real (60s)</string>
+    <string name="chart_mode_bytes">Banda (KB/s)</string>
+    <string name="chart_mode_requests">Pedidos (req/s)</string>
+    <string name="filter_all_servers">Todos</string>
+    <string name="live_stream_title">Fluxo de Requisições</string>
+    <string name="live_stream_empty">Sem tráfego capturado. Inicie um servidor ou envie um pedido de teste.</string>
+    <string name="quick_test_title">Diagnóstico &amp; Teste Local</string>
+    <string name="quick_test_button">Enviar Pedido Real</string>
+    <string name="clear_logs">Limpar Logs</string>
+
+    <!-- Servers -->
+    <string name="servers_title">Instâncias de Servidor</string>
+    <string name="servers_empty_title">Nenhum servidor configurado</string>
+    <string name="servers_empty_subtitle">Crie múltiplas instâncias a servir pastas locais com endereços .local personalizados e certificados SSL dedicados.</string>
+    <string name="server_folder_demo">Pasta Demo Local</string>
+    <string name="server_port_label">Porta</string>
+    <string name="server_hosts_label">Endereços Virtuais (.local)</string>
+    <string name="server_ssl_active">SSL Ativo</string>
+    <string name="server_ssl_none">Sem SSL (HTTP)</string>
+    <string name="server_mdns_on">mDNS Ativo</string>
+    <string name="server_delete_confirm_title">Eliminar servidor?</string>
+    <string name="server_delete_confirm_body">Esta ação irá parar o servidor caso esteja ativo e remover a sua configuração.</string>
+
+    <!-- Server Editor -->
+    <string name="editor_title_new">Novo Servidor</string>
+    <string name="editor_title_edit">Configurar Servidor</string>
+    <string name="editor_name_label">Nome da Instância</string>
+    <string name="editor_name_hint">Ex: Portal Web</string>
+    <string name="editor_folder_section">Pasta de Ficheiros</string>
+    <string name="editor_pick_folder">Selecionar Pasta (SAF)</string>
+    <string name="editor_use_demo_folder">Criar Pasta Demo HTML</string>
+    <string name="editor_network_section">Rede &amp; Endereços Virtuais</string>
+    <string name="editor_port_hint">Vazio (80/443) ou ex: 8080</string>
+    <string name="editor_host_input_label">Adicionar endereço (.local)</string>
+    <string name="editor_host_input_hint">web.local</string>
+    <string name="editor_add_host">Adicionar</string>
+    <string name="editor_ssl_section">SSL / HTTPS Personalizado</string>
+    <string name="editor_ssl_enable">Ativar HTTPS (TLS)</string>
+    <string name="editor_ssl_mode_self_signed">Autoassinado (.local SAN)</string>
+    <string name="editor_ssl_mode_pkcs12">Importar PKCS#12 (.p12 / .pfx)</string>
+    <string name="editor_ssl_mode_pem">Importar PEM (.crt + .key)</string>
+    <string name="editor_options_section">Opções de Serviço</string>
+    <string name="editor_opt_auto_index">Servir index.html automaticamente</string>
+    <string name="editor_opt_dir_listing">Listagem visual de diretórios</string>
+    <string name="editor_opt_cors">Cabeçalhos CORS (*)</string>
+    <string name="editor_opt_mdns">Anunciar na rede via mDNS (.local)</string>
+
+    <!-- Certificates -->
+    <string name="certs_title">Gestor SSL / TLS</string>
+    <string name="certs_subtitle">Certificados por instância e chaves personalizadas</string>
+    <string name="certs_export_crt">Exportar .CRT</string>
+    <string name="certs_regenerate">Regenerar SAN</string>
+    <string name="certs_import_p12">Importar .P12 / .PFX</string>
+    <string name="certs_import_pem">Importar .CRT + .KEY</string>
+
+    <!-- Foreground Service -->
+    <string name="notification_channel_name">Estado &amp; Telemetria dos Servidores</string>
+    <string name="notification_channel_desc">Mantém os servidores HTTP/HTTPS ativos em segundo plano com throughput (KB/s), dados enviados e links online</string>
+    <string name="notification_title_running">LocalHost ativo</string>
+</resources>
