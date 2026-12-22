@@ -13,6 +13,7 @@ LocalHost turns any Android phone or tablet (Android 7.0 / API 24 through Androi
 ## Table of Contents
 
 - [Purpose & Use Cases](#purpose--use-cases)
+- [Screenshots](#screenshots)
 - [Key Features](#key-features)
   - [Multi-Server & Virtual Hosting](#multi-server--virtual-hosting)
   - [TLS / HTTPS & Certificate Management](#tls--https--certificate-management)
@@ -45,6 +46,25 @@ Modern web apps, PWAs, home-lab dashboards, and mobile prototypes often need a r
 - Prototype and execute lightweight server-side `.py` scripts on-device without Termux or external binaries.
 - Share files and web interfaces instantly across devices using `.local` mDNS hostnames and built-in QR codes.
 - Keep servers running reliably 24/7 with configurable watchdog alarms, boot auto-restart, and quiet-hours scheduling.
+
+---
+
+## Screenshots
+
+> *Personal LAN IP addresses, DuckDNS domains, folder names, usernames, sample JSON payloads, and CA fingerprints have been redacted.*
+
+| Traffic Monitor (Dashboard) | Server Instances |
+| :---: | :---: |
+| ![Traffic Monitor](docs/screenshots/01-dashboard.png) | ![Server Instances](docs/screenshots/02-servers.png) |
+
+| Data & Logins | SSL / TLS Manager |
+| :---: | :---: |
+| ![Data & Logins](docs/screenshots/03-storage.png) | ![SSL / TLS Manager](docs/screenshots/04-certificates.png) |
+
+<p align="center">
+  <strong>Settings &amp; Themes</strong><br />
+  <img src="docs/screenshots/05-settings.png" alt="Settings & Themes" width="49%" />
+</p>
 
 ---
 
