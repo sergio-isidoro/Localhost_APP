@@ -155,6 +155,7 @@ class CertificateManager(private val context: Context) {
         FileOutputStream(outFile).use { fos ->
             ks.store(fos, password.toCharArray())
         }
+        runCatching { chainSidecarFile(outFile).delete() }
         return StoredCertificateResult(
             keystorePath = outFile.absolutePath,
             password = password,
@@ -223,6 +224,15 @@ class CertificateManager(private val context: Context) {
 
         val outFile = File(certsDir, "$serverId.p12")
         outFile.writeBytes(rawBytes)
+        val sidecar = chainSidecarFile(outFile)
+        val fullChain = ks.getCertificateChain(alias)
+            ?.filterIsInstance<X509Certificate>()
+            .orEmpty()
+        if (fullChain.size >= 2) {
+            runCatching { sidecar.writeText(formatCertificatesPem(fullChain), Charsets.UTF_8) }
+        } else {
+            runCatching { sidecar.delete() }
+        }
         return StoredCertificateResult(
             keystorePath = outFile.absolutePath,
             password = password,
@@ -244,9 +254,7 @@ class CertificateManager(private val context: Context) {
             it.readBytes().toString(Charsets.UTF_8)
         } ?: throw IllegalStateException("Não foi possível ler a chave privada PEM.")
 
-        val certFactory = CertificateFactory.getInstance("X.509")
-        val certs = certFactory.generateCertificates(ByteArrayInputStream(certPem.toByteArray(Charsets.UTF_8)))
-            .filterIsInstance<X509Certificate>()
+        val certs = parsePemCertificates(certPem)
         if (certs.isEmpty()) {
             throw IllegalStateException("Nenhum certificado X.509 válido encontrado no PEM.")
         }
@@ -258,6 +266,12 @@ class CertificateManager(private val context: Context) {
         val outFile = File(certsDir, "$serverId.p12")
         FileOutputStream(outFile).use { fos ->
             ks.store(fos, password.toCharArray())
+        }
+        val sidecar = chainSidecarFile(outFile)
+        if (certs.size >= 2) {
+            runCatching { sidecar.writeText(formatCertificatesPem(certs), Charsets.UTF_8) }
+        } else {
+            runCatching { sidecar.delete() }
         }
         return StoredCertificateResult(
             keystorePath = outFile.absolutePath,
@@ -272,9 +286,7 @@ class CertificateManager(private val context: Context) {
         privateKey: PrivateKey,
         password: String = DEFAULT_PASSWORD
     ): StoredCertificateResult {
-        val certFactory = CertificateFactory.getInstance("X.509")
-        val certs = certFactory.generateCertificates(ByteArrayInputStream(pemChain.toByteArray(Charsets.UTF_8)))
-            .filterIsInstance<X509Certificate>()
+        val certs = parsePemCertificates(pemChain)
         if (certs.isEmpty()) {
             throw IllegalStateException("Nenhum certificado X.509 válido encontrado na cadeia PEM.")
         }
@@ -286,11 +298,97 @@ class CertificateManager(private val context: Context) {
         FileOutputStream(outFile).use { fos ->
             ks.store(fos, effectivePass.toCharArray())
         }
+        val sidecar = chainSidecarFile(outFile)
+        if (certs.size >= 2) {
+            runCatching { sidecar.writeText(formatCertificatesPem(certs), Charsets.UTF_8) }
+        } else {
+            runCatching { sidecar.delete() }
+        }
         return StoredCertificateResult(
             keystorePath = outFile.absolutePath,
             password = effectivePass,
             metadata = extractMetadata(certs.first())
         )
+    }
+
+    internal fun parsePemCertificates(pemChain: String): List<X509Certificate> {
+        val certFactory = CertificateFactory.getInstance("X.509")
+        val blockRegex = Regex("-----BEGIN CERTIFICATE-----[\\s\\S]*?-----END CERTIFICATE-----")
+        val blocks = blockRegex.findAll(pemChain).map { it.value }.toList()
+        val parsed = if (blocks.isNotEmpty()) {
+            blocks.mapNotNull { block ->
+                runCatching {
+                    certFactory.generateCertificate(
+                        ByteArrayInputStream(block.toByteArray(Charsets.US_ASCII))
+                    ) as? X509Certificate
+                }.getOrNull()
+            }
+        } else {
+            runCatching {
+                certFactory.generateCertificates(
+                    ByteArrayInputStream(pemChain.toByteArray(Charsets.UTF_8))
+                ).filterIsInstance<X509Certificate>()
+            }.getOrDefault(emptyList())
+        }
+        if (parsed.isEmpty()) return emptyList()
+
+        val unique = mutableListOf<X509Certificate>()
+        for (cert in parsed) {
+            if (unique.none { it.encoded.contentEquals(cert.encoded) }) {
+                unique.add(cert)
+            }
+        }
+        if (unique.size < 2) return unique
+
+        val remaining = unique.toMutableList()
+        val ordered = mutableListOf<X509Certificate>()
+        val leafIdx = remaining.indexOfFirst { it.basicConstraints == -1 }.takeIf { it >= 0 } ?: 0
+        ordered.add(remaining.removeAt(leafIdx))
+        while (remaining.isNotEmpty()) {
+            val currentIssuer = ordered.last().issuerX500Principal
+            val nextIdx = remaining.indexOfFirst { it.subjectX500Principal == currentIssuer }
+            if (nextIdx >= 0) {
+                ordered.add(remaining.removeAt(nextIdx))
+            } else {
+                ordered.addAll(remaining)
+                break
+            }
+        }
+        return ordered
+    }
+
+    private fun formatCertificatesPem(certs: List<X509Certificate>): String {
+        return certs.joinToString("\n") { cert ->
+            val b64 = Base64.encodeToString(cert.encoded, Base64.NO_WRAP)
+            val wrapped = b64.chunked(64).joinToString("\n")
+            "-----BEGIN CERTIFICATE-----\n$wrapped\n-----END CERTIFICATE-----"
+        } + "\n"
+    }
+
+    private fun chainSidecarFile(keystoreFile: File): File =
+        File(keystoreFile.parentFile ?: certsDir, "${keystoreFile.nameWithoutExtension}.chain.pem")
+
+    private fun acmeFullChainFile(): File =
+        File(File(context.filesDir, "acme"), "fullchain.pem")
+
+    private fun resolveCompleteChain(keystoreFile: File, ksChain: List<X509Certificate>): Array<X509Certificate> {
+        if (ksChain.size >= 2) return ksChain.toTypedArray()
+        val leaf = ksChain.firstOrNull() ?: return emptyArray()
+        val sidecar = chainSidecarFile(keystoreFile)
+        val candidates = listOf(sidecar, acmeFullChainFile())
+        for (candidate in candidates) {
+            if (!candidate.exists()) continue
+            val parsed = runCatching {
+                parsePemCertificates(candidate.readText(Charsets.UTF_8))
+            }.getOrDefault(emptyList())
+            if (parsed.size >= 2 && parsed.first().encoded.contentEquals(leaf.encoded)) {
+                if (candidate != sidecar || !sidecar.exists()) {
+                    runCatching { sidecar.writeText(formatCertificatesPem(parsed), Charsets.UTF_8) }
+                }
+                return parsed.toTypedArray()
+            }
+        }
+        return ksChain.toTypedArray()
     }
 
     fun inspectServerCertificate(server: ServerInstance): CertificateMetadata? {
@@ -331,7 +429,9 @@ class CertificateManager(private val context: Context) {
     }
 
     fun deleteKeystore(serverId: String) {
-        File(certsDir, "$serverId.p12").delete()
+        val ksFile = File(certsDir, "$serverId.p12")
+        ksFile.delete()
+        chainSidecarFile(ksFile).delete()
     }
 
     /**
@@ -357,11 +457,12 @@ class CertificateManager(private val context: Context) {
                     ?: return@forEachIndexed
                 val key = srcKs.getKey(srcAlias, instance.sslKeystorePassword.toCharArray()) as? PrivateKey
                     ?: return@forEachIndexed
-                val chain = srcKs.getCertificateChain(srcAlias)
+                val ksChain = srcKs.getCertificateChain(srcAlias)
                     ?.filterIsInstance<X509Certificate>()
-                    ?.toTypedArray()
-                    ?: return@forEachIndexed
-                if (chain.isNotEmpty()) {
+                    .orEmpty()
+                    .ifEmpty { listOfNotNull(srcKs.getCertificate(srcAlias) as? X509Certificate) }
+                if (ksChain.isNotEmpty()) {
+                    val chain = resolveCompleteChain(file, ksChain)
                     val uniqueAlias = "srv_${idx}_${instance.id.take(8).lowercase()}"
                     bundles.add(
                         KeyBundle(

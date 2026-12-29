@@ -11,6 +11,8 @@ object MimeTypes {
         "js" to "application/javascript; charset=utf-8",
         "mjs" to "application/javascript; charset=utf-8",
         "json" to "application/json; charset=utf-8",
+        "webmanifest" to "application/manifest+json; charset=utf-8",
+        "manifest" to "application/manifest+json; charset=utf-8",
         "xml" to "application/xml; charset=utf-8",
         "txt" to "text/plain; charset=utf-8",
         "py" to "text/x-python; charset=utf-8",
@@ -43,6 +45,12 @@ object MimeTypes {
         "wasm" to "application/wasm",
         "apk" to "application/vnd.android.package-archive"
     )
+
+    fun knownForFilename(filename: String): String? {
+        val ext = filename.substringAfterLast('.', "").lowercase(Locale.US)
+        if (ext.isBlank()) return null
+        return known[ext]
+    }
 
     fun fromFilename(filename: String): String {
         val ext = filename.substringAfterLast('.', "").lowercase(Locale.US)

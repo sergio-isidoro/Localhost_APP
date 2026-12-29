@@ -4134,6 +4134,182 @@ class ServerAndSslTest {
         val extrasTitle = successNotif.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString().orEmpty()
         assertEquals(com.example.ui.i18n.PtStrings.acmeNotifSuccessTitle, extrasTitle)
     }
+
+    @Test
+    fun pemChainWithBlankLinesPreservesFullChainAndRecoversFromAcmeFullchain() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val certManager = CertificateManager(context)
+        val ca = certManager.getOrCreateLocalCa()
+        val leafBundle = X509SelfSignedGenerator.generateSignedByCa(
+            caPrivateKey = ca.privateKey,
+            caCertificate = ca.certificate,
+            commonName = "babycare.example.org",
+            dnsNames = listOf("babycare.example.org", "localhost"),
+            ipAddresses = listOf("127.0.0.1"),
+            validityDays = 90
+        )
+
+        fun toPem(cert: X509Certificate): String {
+            val b64 = Base64.encodeToString(cert.encoded, Base64.NO_WRAP).chunked(64).joinToString("\n")
+            return "-----BEGIN CERTIFICATE-----\n$b64\n-----END CERTIFICATE-----"
+        }
+
+        // Deliberately include blank lines between blocks (triggers Android Conscrypt truncation bugs)
+        val pemChainWithBlanks = "${toPem(leafBundle.certificate)}\n\n\n${toPem(ca.certificate)}\n"
+        val serverId = "srvPemChainTest"
+        val stored = certManager.storePemChainAndPrivateKey(
+            serverId = serverId,
+            pemChain = pemChainWithBlanks,
+            privateKey = leafBundle.privateKey
+        )
+
+        val sidecar = File(File(context.filesDir, "certs"), "$serverId.chain.pem")
+        assertTrue("Expected sidecar chain PEM to be written", sidecar.exists())
+
+        val dir = File(context.cacheDir, "site_pem_chain").apply {
+            deleteRecursively()
+            mkdirs()
+        }
+        File(dir, "index.html").writeText("<h1>Chain OK</h1>")
+        val httpsPort = ServerSocket(0).use { it.localPort }
+
+        val server = ServerInstance(
+            id = serverId,
+            name = "PEM Chain Test",
+            folderUri = dir.absolutePath,
+            folderDisplayName = "site_pem_chain",
+            folderSourceType = FolderSourceType.LOCAL_DIR,
+            port = httpsPort,
+            hostnames = listOf("babycare.example.org", "localhost"),
+            sslEnabled = true,
+            sslMode = SslMode.LETS_ENCRYPT,
+            sslKeystorePath = stored.keystorePath,
+            sslKeystorePassword = stored.password,
+            isEnabled = true
+        )
+
+        val trustKs = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
+            load(null, null)
+            setCertificateEntry("ca", ca.certificate)
+        }
+        val tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(trustKs) }
+        val trustedSsl = SSLContext.getInstance("TLS").apply { init(null, tmf.trustManagers, null) }
+
+        val engine = HttpServerEngine(
+            context = context,
+            certificateManager = certManager,
+            trafficMonitor = TrafficMonitor(),
+            onPersistLog = {}
+        )
+
+        try {
+            engine.syncActiveServers(listOf(server))
+            Thread.sleep(250)
+
+            // 1. Direct multi-block PEM chain served in full [leaf, ca]
+            val conn1 = (URL("https://127.0.0.1:$httpsPort/").openConnection() as HttpsURLConnection).apply {
+                sslSocketFactory = trustedSsl.socketFactory
+                setHostnameVerifier { _, _ -> true }
+                connectTimeout = 4000
+                readTimeout = 4000
+            }
+            assertEquals(200, conn1.responseCode)
+            assertEquals("Expected full [leaf, ca] chain", 2, conn1.serverCertificates.size)
+            conn1.disconnect()
+
+            // 2. Simulate legacy leaf-only .p12 without sidecar, recovered automatically from acme/fullchain.pem
+            val leafOnlyKs = KeyStore.getInstance("PKCS12").apply { load(null, null) }
+            leafOnlyKs.setKeyEntry(
+                "server",
+                leafBundle.privateKey,
+                stored.password.toCharArray(),
+                arrayOf(leafBundle.certificate)
+            )
+            File(stored.keystorePath).outputStream().use { out ->
+                leafOnlyKs.store(out, stored.password.toCharArray())
+            }
+            assertTrue(sidecar.delete())
+
+            val acmeDir = File(context.filesDir, "acme").apply { mkdirs() }
+            val acmeFullChain = File(acmeDir, "fullchain.pem")
+            acmeFullChain.writeText(pemChainWithBlanks, Charsets.UTF_8)
+
+            assertTrue(engine.reloadPortSslContext(httpsPort, listOf(server)))
+            val conn2 = (URL("https://127.0.0.1:$httpsPort/").openConnection() as HttpsURLConnection).apply {
+                sslSocketFactory = trustedSsl.socketFactory
+                setHostnameVerifier { _, _ -> true }
+                connectTimeout = 4000
+                readTimeout = 4000
+            }
+            assertEquals(200, conn2.responseCode)
+            assertEquals("Expected recovered [leaf, ca] chain from acme/fullchain.pem", 2, conn2.serverCertificates.size)
+            assertTrue("Expected sidecar to be recreated on recovery", sidecar.exists())
+            conn2.disconnect()
+        } finally {
+            engine.shutdownAll()
+            certManager.deleteKeystore(serverId)
+            File(File(context.filesDir, "acme"), "fullchain.pem").delete()
+        }
+    }
+
+    @Test
+    fun mimeTypesAndEngineServeWebmanifestAndJsonForPwa() {
+        assertEquals(
+            "application/manifest+json; charset=utf-8",
+            com.example.server.MimeTypes.fromFilename("manifest.webmanifest")
+        )
+        assertEquals(
+            "application/manifest+json; charset=utf-8",
+            com.example.server.MimeTypes.knownForFilename("manifest.webmanifest")
+        )
+        assertEquals(
+            "application/json; charset=utf-8",
+            com.example.server.MimeTypes.fromFilename("manifest.json")
+        )
+
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dir = File(context.cacheDir, "site_pwa_mime").apply {
+            deleteRecursively()
+            mkdirs()
+        }
+        val manifestBody = """{"name":"Baby Feed Care","display":"standalone"}"""
+        File(dir, "manifest.webmanifest").writeText(manifestBody)
+        File(dir, "manifest.json").writeText(manifestBody)
+
+        val freePort = ServerSocket(0).use { it.localPort }
+        val server = ServerInstance(
+            id = "srvPwaMime",
+            name = "PWA Mime Test",
+            folderUri = dir.absolutePath,
+            folderDisplayName = "site_pwa_mime",
+            folderSourceType = FolderSourceType.LOCAL_DIR,
+            port = freePort,
+            hostnames = listOf("localhost"),
+            sslEnabled = false,
+            sslMode = SslMode.NONE,
+            isEnabled = true
+        )
+        val engine = HttpServerEngine(
+            context = context,
+            certificateManager = CertificateManager(context),
+            trafficMonitor = TrafficMonitor(),
+            onPersistLog = {}
+        )
+        try {
+            engine.syncActiveServers(listOf(server))
+            Thread.sleep(200)
+
+            val wm = fullHttpCall("http://127.0.0.1:$freePort/manifest.webmanifest", "GET")
+            assertEquals(200, wm.code)
+            assertTrue("Expected application/manifest+json, got ${wm.contentType}", wm.contentType.contains("application/manifest+json"))
+
+            val mj = fullHttpCall("http://127.0.0.1:$freePort/manifest.json", "GET")
+            assertEquals(200, mj.code)
+            assertTrue("Expected application/json, got ${mj.contentType}", mj.contentType.contains("application/json"))
+        } finally {
+            engine.shutdownAll()
+        }
+    }
 }
 
 

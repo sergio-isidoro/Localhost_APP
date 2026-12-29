@@ -1094,10 +1094,7 @@ class AcmeDuckDnsManager(
 
             if (fullChainPemFile.exists()) {
                 runCatching {
-                    val cf = CertificateFactory.getInstance("X.509")
-                    val certs = cf.generateCertificates(
-                        ByteArrayInputStream(fullChainPemFile.readBytes())
-                    ).filterIsInstance<X509Certificate>()
+                    val certs = certificateManager.parsePemCertificates(fullChainPemFile.readText(Charsets.UTF_8))
                     certs.firstOrNull()?.let { leaf ->
                         val meta = certificateManager.extractMetadata(leaf)
                         validFrom = meta.validFrom

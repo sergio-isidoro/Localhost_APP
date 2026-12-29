@@ -164,13 +164,14 @@ open class FolderSource(private val context: Context) {
         val isDir = currentMime == DocumentsContract.Document.MIME_TYPE_DIR
         if (!isDir) {
             val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, currentDocId)
-            val resolvedMime = if (currentMime.isBlank() || currentMime == "application/octet-stream") {
-                MimeTypes.fromFilename(currentName)
-            } else if (currentMime.startsWith("text/") && !currentMime.contains("charset")) {
-                "$currentMime; charset=utf-8"
-            } else {
-                currentMime
-            }
+            val resolvedMime = MimeTypes.knownForFilename(currentName)
+                ?: if (currentMime.isBlank() || currentMime == "application/octet-stream") {
+                    MimeTypes.fromFilename(currentName)
+                } else if (currentMime.startsWith("text/") && !currentMime.contains("charset")) {
+                    "$currentMime; charset=utf-8"
+                } else {
+                    currentMime
+                }
             return ResolvedResource.FileResource(
                 name = currentName,
                 mimeType = resolvedMime,
